@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>경제학 시뮬레이터: 수요와 공급</title>
+    <style>
+        :root {
+            --primary-bg: #f8f9fa;
+            --panel-bg: #ffffff;
+            --text-color: #333333;
+            --accent-blue: #2563eb; /* 수요 곡선 색상 */
+            --accent-red: #dc2626;  /* 공급 곡선 색상 */
+            --border-color: #e5e7eb;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: var(--panel-bg);
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 24px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 24px;
+            font-size: 1.5rem;
+            color: #1f2937;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 400px; /* 캔버스 높이 고정 */
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: #fff;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-around;
+            background-color: #f3f4f6;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .group-title {
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .dot.blue { background-color: var(--accent-blue); }
+        .dot.red { background-color: var(--accent-red); }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.95rem;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* 수요 버튼 스타일 */
+        .btn-demand {
+            background-color: #eff6ff;
+            color: var(--accent-blue);
+            border: 1px solid #bfdbfe;
+        }
+        .btn-demand:hover { background-color: #dbeafe; }
+
+        /* 공급 버튼 스타일 */
+        .btn-supply {
+            background-color: #fef2f2;
+            color: var(--accent-red);
+            border: 1px solid #fecaca;
+        }
+        .btn-supply:hover { background-color: #fee2e2; }
+        
+        .legend {
+            font-size: 0.8rem;
+            text-align: center;
+            color: #888;
+            margin-top: 10px;
+        }
+
+        .attribution {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .controls {
+                grid-template-columns: 1fr;
+            }
+            .chart-container {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>수요와 공급의 법칙 시뮬레이터</h1>
+
+    <div class="chart-container">
+        <canvas id="marketCanvas"></canvas>
+    </div>
+
+    <div class="info-panel">
+        <div class="info-item">
+            <div class="info-label">균형 가격 (P)</div>
+            <div class="info-value" id="priceValue">0</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">균형 거래량 (Q)</div>
+            <div class="info-value" id="quantityValue">0</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <!-- 수요 제어 -->
+        <div class="control-group">
+            <div class="group-title">
+                <span class="dot blue"></span> 수요 (Demand)
+            </div>
+            <div class="btn-row">
+                <button class="btn-demand" onclick="updateCurve('demand', -10)">◀ 수요 감소</button>
+                <button class="btn-demand" onclick="updateCurve('demand', 10)">수요 증가 ▶</button>
+            </div>
+        </div>
+
+        <!-- 공급 제어 -->
+        <div class="control-group">
+            <div class="group-title">
+                <span class="dot red"></span> 공급 (Supply)
+            </div>
+            <div class="btn-row">
+                <button class="btn-supply" onclick="updateCurve('supply', -10)">◀ 공급 감소</button>
+                <button class="btn-supply" onclick="updateCurve('supply', 10)">공급 증가 ▶</button>
+            </div>
+        </div>
+    </div>
+    <div class="legend">
+        * 수요 증가(곡선 우측 이동) / 공급 증가(곡선 우측 이동)
+    </div>
+    <div class="attribution">
+        제작자: 김하현
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('marketCanvas');
+    const ctx = canvas.getContext('2d');
+    const priceEl = document.getElementById('priceValue');
+    const qtyEl = document.getElementById('quantityValue');
+
+    // 캔버스 해상도 조정을 위한 변수
+    let width, height;
+    const padding = 40;
+
+    // 초기 상태값
+    // 수요함수: P = -slope * Q + intercept
+    // 공급함수: P = slope * Q + intercept
+    let state = {
+        demandIntercept: 100, // 수요 절편 (기본값)
+        supplyIntercept: 0,   // 공급 절편 (기본값)
+        slope: 1              // 기울기 절댓값 (단순화를 위해 1로 통일)
+    };
+
+    // 초기화 및 리사이즈 이벤트
+    function init() {
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        draw();
+    }
+
+    function resizeCanvas() {
+        const container = canvas.parentElement;
+        canvas.width = container.clientWidth * 2; // 레티나 디스플레이 대응 (2배)
+        canvas.height = container.clientHeight * 2;
+        width = canvas.width;
+        height = canvas.height;
+        ctx.scale(2, 2); // 좌표계 스케일 조정
+        width /= 2;
+        height /= 2;
+        draw();
+    }
+
+    // 좌표 변환 함수 (논리적 값 -> 캔버스 좌표)
+    // Q(수량): X축, P(가격): Y축
+    // 표시 범위: Q(0~150), P(0~150)
+    const MAX_VAL = 150;
+    
+    function toCanvasX(q) {
+        return padding + (q / MAX_VAL) * (width - 2 * padding);
+    }
+
+    function toCanvasY(p) {
+        return (height - padding) - (p / MAX_VAL) * (height - 2 * padding);
+    }
+
+    // 곡선 업데이트 핸들러
+    function updateCurve(type, change) {
+        if (type === 'demand') {
+            // 수요 증가 = 곡선이 오른쪽/위로 이동 (절편 증가)
+            state.demandIntercept += change;
+            // 범위 제한
+            if (state.demandIntercept < 50) state.demandIntercept = 50;
+            if (state.demandIntercept > 150) state.demandIntercept = 150;
+        } else {
+            // 공급 증가 = 곡선이 오른쪽/아래로 이동 (절편 감소)
+            // 공급 감소 = 곡선이 왼쪽/위로 이동 (절편 증가)
+            // 논리: 공급이 증가하면 같은 가격에 더 많이 팖 -> 오른쪽 이동.
+            // 수식적으로 P = Q + c 에서 오른쪽 이동은 Q = P - c -> 즉 c가 작아져야 함 (그래프가 내려감)
+            state.supplyIntercept -= change;
+            // 범위 제한
+            if (state.supplyIntercept < -50) state.supplyIntercept = -50;
+            if (state.supplyIntercept > 50) state.supplyIntercept = 50;
+        }
+        draw();
+    }
+
+    function draw() {
+        // 1. 캔버스 지우기
+        ctx.clearRect(0, 0, width, height);
+
+        // 2. 축 그리기
+        ctx.beginPath();
+        ctx.strokeStyle = '#ccc';
+        ctx.lineWidth = 2;
+        // Y축 (가격)
+        ctx.moveTo(padding, padding);
+        ctx.lineTo(padding, height - padding);
+        // X축 (수량)
+        ctx.moveTo(padding, height - padding);
+        ctx.lineTo(width - padding, height - padding);
+        ctx.stroke();
+
+        // 축 레이블
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillStyle = '#555';
+        ctx.textAlign = 'center';
+        ctx.fillText('수량 (Q)', width / 2, height - 10);
+        ctx.save();
+        ctx.translate(15, height / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('가격 (P)', 0, 0);
+        ctx.restore();
+
+        // 3. 균형점 계산
+        // 수요: P = -Q + d_int
+        // 공급: P = Q + s_int
+        // -Q + d_int = Q + s_int => 2Q = d_int - s_int => Q = (d_int - s_int) / 2
+        let eqQ = (state.demandIntercept - state.supplyIntercept) / (state.slope * 2);
+        let eqP = state.slope * eqQ + state.supplyIntercept;
+
+        // 4. 수요 곡선 그리기 (파랑)
+        // P = -Q + d_int
+        ctx.beginPath();
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 3;
+        // Q=0 일 때 P
+        let dStartP = state.demandIntercept;
+        // P=0 일 때 Q
+        let dEndQ = state.demandIntercept;
+        
+        ctx.moveTo(toCanvasX(0), toCanvasY(dStartP));
+        ctx.lineTo(toCanvasX(dEndQ), toCanvasY(0));
+        ctx.stroke();
+        
+        // 수요 라벨
+        ctx.fillStyle = '#2563eb';
+        ctx.fillText('D', toCanvasX(dEndQ) - 10, toCanvasY(10));
+
+
+        // 5. 공급 곡선 그리기 (빨강)
+        // P = Q + s_int
+        ctx.beginPath();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 3;
+        
+        // 그래프 범위 내에서 그리기 위해 양 끝점 계산
+        // Q=0 일 때
+        let sStartP = state.supplyIntercept;
+        // Q=MAX 일 때
+        let sEndP = MAX_VAL + state.supplyIntercept;
+
+        ctx.moveTo(toCanvasX(0), toCanvasY(sStartP));
+        ctx.lineTo(toCanvasX(MAX_VAL), toCanvasY(sEndP));
+        ctx.stroke();
+
+        // 공급 라벨
+        ctx.fillStyle = '#dc2626';
+        ctx.fillText('S', toCanvasX(MAX_VAL) - 20, toCanvasY(sEndP) + 20);
+
+        // 6. 균형점 표시 (점선 및 점)
+        if (eqQ > 0 && eqP > 0 && eqQ < MAX_VAL && eqP < MAX_VAL) {
+            let cx = toCanvasX(eqQ);
+            let cy = toCanvasY(eqP);
+
+            // 점선
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 1;
+            
+            ctx.beginPath();
+            ctx.moveTo(padding, cy); // Y축으로
+            ctx.lineTo(cx, cy);
+            ctx.lineTo(cx, height - padding); // X축으로
+            ctx.stroke();
+            ctx.setLineDash([]); // 점선 초기화
+
+            // 균형점 (원)
+            ctx.beginPath();
+            ctx.fillStyle = '#111827';
+            ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // UI 업데이트
+            priceEl.textContent = Math.round(eqP);
+            qtyEl.textContent = Math.round(eqQ);
+        } else {
+            priceEl.textContent = "-";
+            qtyEl.textContent = "-";
+        }
+    }
+
+    // 시작
+    init();
+
+</script>
+
+</body>
+</html>
